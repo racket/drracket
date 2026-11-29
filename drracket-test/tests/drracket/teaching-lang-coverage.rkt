@@ -67,17 +67,15 @@
 
 ;; get-annotate-output : drscheme-frame -> (listof str/ann)
 (define (get-annotated-output drs)
-  (let ([chan (make-channel)])
-    (queue-callback
-     (λ ()
-       (channel-put chan (get-string/style-desc (send drs get-definitions-text)))))
-    (channel-get chan)))
+  (define chan (make-channel))
+  (queue-callback (λ () (channel-put chan (get-string/style-desc (send drs get-definitions-text)))))
+  (channel-get chan))
 
 ;; returns #t if an element of the result of get-string/style-desc
 ;; corresponds to an uncovered region of the editor
 (define (is-uncovered? ele)
-  (let ([style (list-ref ele 1)])
-    (eq? style 'test-coverage-off)))
+  (define style (list-ref ele 1))
+  (eq? style 'test-coverage-off))
 
 ;; find-uncovered-text : list[get-string/style-desc result] -> (listof string)
 ;; returns strings containing the uncovered text in the editor (in the order they appear in the file)
