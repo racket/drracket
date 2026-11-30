@@ -1428,6 +1428,71 @@
                           . 
                           rst)))])))))))
 
+     (build-test
+      (string-append
+       "#lang racket/base\n"
+       "(require \"m.rkt\")\n"
+       "(case-fun\n"
+       " [(sum x) 0]\n"
+       " [(sum x y) 1]\n"
+       " [(sum x . xs) 2])\n")
+      '(("#lang racket/base\n("   default-color)
+        ("require"                imported)
+        (" \"m.rkt\")\n("         default-color)
+        ("case-fun"               imported)
+        ("\n [("                  default-color)
+        ("sum"                    lexically-bound)
+        (" "                      default-color)
+        ("x"                      lexically-bound)
+        (") 0]\n [("              default-color)
+        ("sum"                    lexically-bound)
+        (" "                      default-color)
+        ("x"                      lexically-bound)
+        (" "                      default-color)
+        ("y"                      lexically-bound)
+        (") 1]\n [("              default-color)
+        ("sum"                    lexically-bound)
+        (" "                      default-color)
+        ("x"                      lexically-bound)
+        (" . "                    default-color)
+        ("xs"                     lexically-bound)
+        (") 2])\n"                default-color))
+      (list '((27 34) (37 45)) ;; case-fun arrow
+            '((6 17) (19 26) (56 56) (71 71) (89 89))) ;; require arrows
+      #:tooltips '((6 17 "4 bound occurrences")          ;; racket/base
+                   (19 26 "imported from racket/base")   ;; require
+                   (27 34 "1 bound occurrence")          ;; m.rkt
+                   (37 45 "imported from \"m.rkt\"")     ;; case-fun
+                   (49 52 "no bound occurrences")        ;; sum
+                   (53 54 "no bound occurrences")        ;; x
+                   (56 56 "imported from racket/base")   ;; 0
+                   (62 65 "no bound occurrences")        ;; sum
+                   (66 67 "no bound occurrences")        ;; x
+                   (68 69 "no bound occurrences")        ;; y
+                   (71 71 "imported from racket/base")   ;; 1
+                   (77 80 "no bound occurrences")        ;; sum
+                   (81 82 "no bound occurrences")        ;; x
+                   (85 87 "no bound occurrences")        ;; xs
+                   (89 89 "imported from racket/base"))  ;; 2
+      #:extra-files
+      (hash "m.rkt"
+            (with-output-to-string
+              (λ ()
+                (printf "#lang racket/base\n")
+                (pretty-write '(require (for-syntax racket/base)))
+                (pretty-write '(provide case-fun))
+                (pretty-write
+                 '(define-syntax (case-fun stx)
+                    (syntax-case stx ()
+                      [(_ [(name . args) body ...] ...)
+                       (let ()
+                         (define names (syntax->list #'(name ...)))
+                         (define name0 (car names))
+                         (syntax-property
+                          #`(define #,name0
+                              (case-lambda [args body ...] ...))
+                          'disappeared-binding (map syntax-local-introduce (cdr names))))])))))))
+
      (build-prefix-test "(module m racket/base (require racket/list) first)"
                         32
                         "x."

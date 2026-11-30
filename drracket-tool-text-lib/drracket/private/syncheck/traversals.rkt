@@ -1226,19 +1226,21 @@
 
 ;; initialize-binder-connections : id-set connections -> void
 (define (initialize-binder-connections binders connections)
-  (for ([binder (in-list (free-id-table-keys binders))])
-    (define source (find-source-editor binder))
-    (define pos (syntax-position binder))
-    (define span (syntax-span binder))
-    (when (and source pos span)
-      (define pos-left (sub1 pos))
-      (define pos-right (+ pos-left span))
-      (define connections-start
-        (list source pos-left pos-right))
-      (unless (hash-ref connections connections-start #f)
-        ;; before we find any references we should consider this binder to be colored red
-        ;; only flip to #f when we find a reference
-        (hash-set! connections connections-start (list 0 0 #t))))))
+  (for ([key (in-list (free-id-table-keys binders))])
+    (for ([binder+mod (in-list (dict-ref binders key))])
+      (define binder (binder+mods-binder binder+mod))
+      (define source (find-source-editor binder))
+      (define pos (syntax-position binder))
+      (define span (syntax-span binder))
+      (when (and source pos span)
+        (define pos-left (sub1 pos))
+        (define pos-right (+ pos-left span))
+        (define connections-start
+          (list source pos-left pos-right))
+        (unless (hash-ref connections connections-start #f)
+          ;; before we find any references we should consider this binder to be colored red
+          ;; only flip to #f when we find a reference
+          (hash-set! connections connections-start (list 0 0 #t)))))))
 
 ;; connect-syntaxes : syntax[original] syntax[original] boolean symbol connections -> void
 ;; adds an arrow from `from' to `to', unless they have the same source loc.
