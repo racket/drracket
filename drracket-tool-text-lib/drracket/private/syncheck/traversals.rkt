@@ -789,7 +789,10 @@
   ;; hash[(list (list src pos pos dx dy) (list src pos pos dx dy)) -o> #t
   ;;       above indicates if this arrow has been recorded
   ;;       below indicates the number of defs and uses at this spot
-  ;;      (list src pos pos) -o> (cons number number)]
+  ;;          if the identifier is there, then it is a binder that might be
+  ;;          equivalent to other binders, so we keep it as a key we can
+  ;;          use with `phase-to-binders` to find the other binders.
+  ;;      (list src pos pos) -o> (or/c (list 0 0 #f identifier) (list number number boolean))]
   (define connections (make-hash))
 
   (for ([(level+mods requires) (in-hash phase-to-requires)])
@@ -811,7 +814,7 @@
     (define mods (list-ref level+mods 1))
     (define binders (lookup-phase-to-mapping phase-to-binders level))
     (define varsets (lookup-phase-to-mapping phase-to-varsets level))
-    (initialize-binder-connections binders connections)
+    (initialize-binder-connections level binders connections)
     (for ([vars (in-list (get-idss varrefs))])
       (for ([var (in-list vars)])
         (color-variable var level varsets)
@@ -908,7 +911,7 @@
                               #:to-start (- to-start do-link) #:to-width to-span
                               #:to-dx to-dx #:to-dy to-dy))))))
 
-  (annotate-counts connections)
+  (annotate-counts phase-to-binders connections)
   (flush-index-entry-cache))
 
 ;; color-unused : hash-table[sexp -o> syntax] hash-table[sexp -o> #f] hash-table[syntax -o> #t]
@@ -1170,26 +1173,50 @@
 ;; it seems possible to have a different datastructure (one that
 ;; records the src locs of each 'end' position of each arrow)
 ;; to do this, but maybe lets leave that for another day.
-(define (annotate-counts connections)
+(define (annotate-counts phase-to-binders connections)
   (for ([(key val) (in-hash connections)])
     (when (list? val)
       (define start (first val))
       (define end (second val))
       (define color? (third val))
       (define (show-starts)
-        (when (zero? start)
-          (define defs-text (current-annotations))
-          (when defs-text
-            (send defs-text syncheck:unused-binder
-                  (list-ref key 0) (list-ref key 1) (list-ref key 2))))
-        (add-mouse-over/loc (list-ref key 0) (list-ref key 1) (list-ref key 2)
-                            (cond
-                              [(zero? start)
-                               (string-constant cs-zero-varrefs)]
-                              [(= 1 start)
-                               (string-constant cs-one-varref)]
-                              [else
-                               (format (string-constant cs-n-varrefs) start)])))
+        (define source-object (list-ref key 0))
+        (define left (list-ref key 1))
+        (define right (list-ref key 2))
+        (cond
+          [(zero? start)
+           (define defs-text (current-annotations))
+           (when defs-text
+             (define unused-binders
+               (cond
+                 [(= 5 (length val))
+                  (define id (list-ref val 3))
+                  (define level (list-ref val 4))
+                  (set-remove
+                   (for/set ([id (in-list (get-ids (lookup-phase-to-mapping phase-to-binders level) id))])
+                     (source-pos-span->triple (binder+mods-binder id)))
+                   #f)]
+                 [else
+                  (set (list source-object left right))]))
+             (send defs-text syncheck:unused-binders unused-binders)
+             (for ([ele (in-set unused-binders)])
+               (add-mouse-over/loc (list-ref ele 0) (list-ref ele 1) (list-ref ele 2)
+                                   (cond
+                                     [(zero? start)
+                                      (string-constant cs-zero-varrefs)]
+                                     [(= 1 start)
+                                      (string-constant cs-one-varref)]
+                                     [else
+                                      (format (string-constant cs-n-varrefs) start)]))))]
+          [else
+           (add-mouse-over/loc source-object left right
+                               (cond
+                                 [(zero? start)
+                                  (string-constant cs-zero-varrefs)]
+                                 [(= 1 start)
+                                  (string-constant cs-one-varref)]
+                                 [else
+                                  (format (string-constant cs-n-varrefs) start)]))]))
       (define (show-ends)
         (unless (= 1 end)
           (add-mouse-over/loc (list-ref key 0) (list-ref key 1) (list-ref key 2)
@@ -1224,23 +1251,27 @@
                  (and (module-path-index? path)
                       (self-module? path))))))
 
-;; initialize-binder-connections : id-set connections -> void
-(define (initialize-binder-connections binders connections)
-  (for ([key (in-list (free-id-table-keys binders))])
-    (for ([binder+mod (in-list (dict-ref binders key))])
-      (define binder (binder+mods-binder binder+mod))
-      (define source (find-source-editor binder))
-      (define pos (syntax-position binder))
-      (define span (syntax-span binder))
-      (when (and source pos span)
-        (define pos-left (sub1 pos))
-        (define pos-right (+ pos-left span))
-        (define connections-start
-          (list source pos-left pos-right))
-        (unless (hash-ref connections connections-start #f)
-          ;; before we find any references we should consider this binder to be colored red
-          ;; only flip to #f when we find a reference
-          (hash-set! connections connections-start (list 0 0 #t)))))))
+;; initialize-binder-connections : (or/c integer? #f) id-set connections -> void
+(define (initialize-binder-connections level binders connections)
+  (for ([binder (in-list (free-id-table-keys binders))])
+    (define connections-start (source-pos-span->triple binder))
+    (when connections-start
+      (unless (hash-ref connections connections-start #f)
+        ;; before we find any references we should consider this binder to be colored red
+        ;; only flip to #f when we find a reference
+        (hash-set! connections connections-start (list 0 0 #t binder level))))))
+
+(define (source-pos-span->triple binder)
+  (define source (find-source-editor binder))
+  (define pos (syntax-position binder))
+  (define span (syntax-span binder))
+  (cond
+    [(and source pos span)
+     (define pos-left (sub1 pos))
+     (define pos-right (+ pos-left span))
+     (define connections-start (list source pos-left pos-right))
+     (list source pos-left pos-right)]
+    [else #f]))
 
 ;; connect-syntaxes : syntax[original] syntax[original] boolean symbol connections -> void
 ;; adds an arrow from `from' to `to', unless they have the same source loc.
@@ -1667,6 +1698,11 @@
                                 (syntax->list #'(args ...)))])
            #'(define/override (name args ...)
                (add-to-trace (vector 'name wanted-args ...))))]))
+    (define-syntax (log/convert stx)
+      (syntax-case stx ()
+        [(_ (name args ...) body)
+         #'(define/override (name args ...)
+             (add-to-trace (vector 'name body)))]))
 
     (log syncheck:add-tail-arrow _from-text from-pos _to-text to-pos)
     (log syncheck:add-arrow/name-dup/pxpy
@@ -1684,7 +1720,9 @@
     (log syncheck:add-prefixed-require-reference
          _req-src req-pos-left req-pos-right
          prefix _prefix-src prefix-start prefix-end)
-    (log syncheck:unused-binder _src left right)
+    (log/convert (syncheck:unused-binders unused-binders)
+                 (for/list ([unused-binder (in-set unused-binders)])
+                   (cdr unused-binder)))
     (log syncheck:add-unused-require _req-src req-pos-left req-pos-right)
 
     (define/public (get-trace) (reverse trace))

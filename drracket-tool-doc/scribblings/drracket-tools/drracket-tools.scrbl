@@ -132,7 +132,8 @@ in order to make the results be platform independent.
   the methods you're interested in. The
   @racket[annotations-mixin] will keep in sync
   with this interface, providing methods that 
-  ignore their arguments. 
+  ignore their arguments or forward them to older
+  methods to maintain backwards compatibility.
 
   @defmethod[(syncheck:find-source-object [stx syntax?]) (or/c #f (not/c #f))]{
     This should return @racket[#f] if the source of this syntax object is
@@ -451,6 +452,22 @@ in order to make the results be platform independent.
   @history[#:added "1.2"]
   }
 
+ @defmethod[(syncheck:unused-binders [binders (set/c (list/c (not/c #f)
+                                                             exact-nonnegative-integer?
+                                                             exact-nonnegative-integer?))])
+            void?]{
+
+  Called to indicate that there are some binders with no
+  references in @racket[source-obj] at the location spanned
+  the two integers in the lists. If the binder appears only
+  once in the source program, then the argument set will just
+  be a singleton. If there are multiple occurrences of the
+  same binder (all with no references), then the set will
+  contain one element for each occurrence of the binder.
+
+  @history[#:added "1.6"]
+ }
+
  @defmethod[(syncheck:unused-binder [source-obj (not/c #f)]
                                     [left exact-nonnegative-integer?]
                                     [right exact-nonnegative-integer?])
@@ -459,8 +476,13 @@ in order to make the results be platform independent.
   references in @racket[source-obj] at the location spanned by
   @racket[left] and @racket[right].
 
-  @history[#:added "1.4"]
-}
+  This method is not called directly anymore; if @method[syncheck-annotations<%> syncheck:unused-binders]
+  is not supplied, then the default implementation calls this method for each
+  of the elements of its argument set.
+
+  @history[#:added "1.4"
+           #:changed "1.6" @list{Superseded by @method[syncheck-annotations<%> syncheck:unused-binders]}]
+ }
 
  @defmethod[(syncheck:color-range [source-obj (not/c #f)]
                                   [start exact-nonnegative-integer?]

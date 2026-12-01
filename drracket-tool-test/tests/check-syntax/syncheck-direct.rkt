@@ -920,6 +920,45 @@ abcdef
    "(m ffff)"))
  (set '(96 100)))
 
+(define-get-arrows unused-binders
+  (syncheck:unused-binders binder-infos)
+  (for/set ([binder-info (in-set binder-infos)])
+    (cdr binder-info)))
+
+(check-equal?
+ (unused-binders
+  (string-append
+   "#lang racket/base\n"
+   "(define unused 1)\n"))
+ (set (set '(26 32))))
+
+(check-equal?
+ (unused-binders
+  (string-append
+   "#lang racket/base\n"
+   "(require (for-syntax racket/base))\n"
+   "(define-syntax (case-fun stx)\n"
+   "  (syntax-case stx ()\n"
+   "    [(_ [(name . args) body ...] ...)\n"
+   "     (let ()\n"
+   "       (define names (syntax->list #'(name ...)))\n"
+   "       (define name0 (car names))\n"
+   "       (syntax-property\n"
+   "        #`(define #,name0\n"
+   "            (case-lambda [args body ...] ...))\n"
+   "        'disappeared-binding (map syntax-local-introduce (cdr names))))]))\n"
+   "(case-fun\n"
+   " [(sum x) 0]\n"
+   " [(sum x y) 1]\n"
+   " [(sum x . xs) 2])\n"))
+ (set (set (list 425 428) (list 438 441) (list 453 456)) ;; sum
+      (set (list 429 430))   ;; first x
+      (set (list 442 443))   ;; second x
+      (set (list 444 445))   ;; y
+      (set (list 457 458))   ;; third x
+      (set (list 461 463)))) ;; xs
+
+
 
 ;                                                                                                             
 ;                                                                                                             

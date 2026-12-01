@@ -272,7 +272,7 @@ If the namespace does not, they are colored the unbound color.
     ;; filename : path
     (define-struct def-link (id filename submods) #:transparent)
 
-    (struct unused-binder (text pos-left pos-right) #:transparent)
+    (struct unused-binder (text pos-left pos-right matching-binders) #:transparent)
 
     (define-struct prefixable-reference (id-text id-start id-end))
     
@@ -686,9 +686,12 @@ If the namespace does not, they are colored the unbound color.
             
             (define/public (syncheck:add-definition-target/phase-level+space source start-pos end-pos id mods phase-level)
               (syncheck:add-definition-target source start-pos end-pos id mods))
-            (define/public (syncheck:unused-binder source start-pos end-pos)
+            (define/public (syncheck:unused-binders binders)
               (when arrow-records
-                (add-to-range/key source start-pos end-pos (unused-binder source start-pos end-pos) #f #f)))
+                (for ([ele (in-set binders)])
+                  (match ele
+                    [(list source start-pos end-pos)
+                     (add-to-range/key source start-pos end-pos (unused-binder source start-pos end-pos binders) #f #f)]))))
             (define/public (syncheck:add-definition-target source start-pos end-pos id mods)
               (hash-set! definition-targets (list id mods) (list source start-pos end-pos)))
             ;; syncheck:find-definition-target 
@@ -699,6 +702,7 @@ If the namespace does not, they are colored the unbound color.
             ;; no longer used, but must be here for backwards compatibility
             (define/public (syncheck:add-rename-menu id to-be-renamed/poss name-dup?) (void))
             (define/public (syncheck:add-id-set to-be-renamed/poss name-dup?) (void))
+            (define/public (syncheck:unused-binder source start-pos end-pos) (void))
 
             (define/public (syncheck:rename-identifier text)
               (define canvas (send text get-canvas))
@@ -1639,13 +1643,13 @@ If the namespace does not, they are colored the unbound color.
                       (add-range txt (var-arrow-start-pos-left arrow) (var-arrow-start-pos-right arrow) #t))
                     (when (equal? (var-arrow-end-text arrow) txt)
                       (add-range txt (var-arrow-end-pos-left arrow) (var-arrow-end-pos-right arrow) #f)))
-
                   (for ([an-arrow (in-list here-arrows)])
                     (cond
                       [(unused-binder? an-arrow)
-                       (add-one (unused-binder-text an-arrow)
-                                (unused-binder-pos-left an-arrow)
-                                (unused-binder-pos-right an-arrow))]
+                       (for ([unused-binder (in-set (unused-binder-matching-binders an-arrow))])
+                         (add-one (list-ref unused-binder 0)
+                                  (list-ref unused-binder 1)
+                                  (list-ref unused-binder 2)))]
                       [else
                        (add-arrow (var-arrow-start-text an-arrow) an-arrow)])))
                 identifiers-hash)
@@ -2505,8 +2509,10 @@ If the namespace does not, they are colored the unbound color.
                    key the-label path definition-tag tag)]
             [`#(syncheck:add-definition-target/phase-level+space ,start-pos ,end-pos ,id ,mods ,phase-level)
              (send defs-text syncheck:add-definition-target/phase-level+space defs-text start-pos end-pos id mods phase-level)]
-            [`#(syncheck:unused-binder ,start-pos ,end-pos)
-             (send defs-text syncheck:unused-binder defs-text start-pos end-pos)]
+            [`#(syncheck:unused-binders ,lst)
+             (send defs-text syncheck:unused-binders
+                   (for/set ([without-src (in-list lst)])
+                     (cons defs-text without-src)))]
             [`#(syncheck:add-id-set ,to-be-renamed/poss ,name-dup-pc ,name-dup-id)
              (define to-be-renamed/poss/fixed
                (for/list ([lst (in-list to-be-renamed/poss)])
