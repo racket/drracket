@@ -1451,13 +1451,22 @@ TODO
               (thread
                (λ ()
                  (let loop ()
-                   (define serialized-msg (read stdout))
+                   (define serialized-msg (with-handlers ([exn:fail? (λ (exn)
+                                                                       (thread (λ () (copy-port stdout (get-out-port))))
+                                                                       eof)])
+                                            (read stdout)))
                    (cond
                      [(eof-object? serialized-msg)
                       (void)]
                      [else
-                      (define msg (deserialize serialized-msg))
+                      (define msg (with-handlers ([exn:fail?
+                                                   (λ (exn)
+                                                     (thread (λ () (copy-port stdout (get-out-port))))
+                                                     "could not deserialize")])
+                                    (deserialize serialized-msg)))
                       (match msg
+                        ["could not deserialize"
+                         (void)]
                         [`(,(or "stdout" "stderr" "value") ,bytes-or-special)
                          (define port
                            (match (car msg)
