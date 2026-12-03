@@ -1448,24 +1448,35 @@ TODO
                  ;; the code in drracket that manages up the separate process; lets
                  ;; try to make it show up somewhere!
                  (copy-port stderr drracket:init:original-error-port (get-err-port))))
+              (define (copy-out-available-data)
+                (define bstr (make-bytes 10))
+                (let loop ()
+                  (define got (read-bytes-avail!* bstr stdout))
+                  (cond
+                    [(equal? 0 got) (void)]
+                    [(eof-object? got) (void)]
+                    [else (write-bytes bstr (get-out-port) 0 got)
+                          (loop)]))
+                (flush-output (get-out-port)))
               (thread
                (λ ()
                  (let loop ()
-                   (define serialized-msg (with-handlers ([exn:fail? (λ (exn)
-                                                                       (thread (λ () (copy-port stdout (get-out-port))))
-                                                                       eof)])
-                                            (read stdout)))
+                   (define serialized-msg
+                     (with-handlers ([exn:fail? (λ (exn)
+                                                  (copy-out-available-data)
+                                                  (custodian-shutdown-all user-custodian)
+                                                  eof)])
+                       (read stdout)))
                    (cond
                      [(eof-object? serialized-msg)
                       (void)]
                      [else
-                      (define msg (with-handlers ([exn:fail?
-                                                   (λ (exn)
-                                                     (thread (λ () (copy-port stdout (get-out-port))))
-                                                     "could not deserialize")])
+                      (define msg (with-handlers ([exn:fail? (λ (exn) "could not deserialize")])
                                     (deserialize serialized-msg)))
                       (match msg
                         ["could not deserialize"
+                         (copy-out-available-data)
+                         (custodian-shutdown-all user-custodian)
                          (void)]
                         [`(,(or "stdout" "stderr" "value") ,bytes-or-special)
                          (define port
