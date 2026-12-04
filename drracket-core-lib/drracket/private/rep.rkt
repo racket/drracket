@@ -914,7 +914,7 @@ TODO
       (define/pubment (get-user-break-parameterization) user-break-parameterization) ;; final method
       (define/pubment (get-custodian-limit) custodian-limit)
       (define/pubment (set-custodian-limit c) (set! custodian-limit c))
-      (field (in-evaluation? #f)
+      (field (in-evaluation? #f) ;; should be set only on the =Handler= thread
              (ask-about-kill? #f))
       (define/public (get-in-evaluation?) in-evaluation?)
       
@@ -1298,16 +1298,20 @@ TODO
               (λ ()
                 (the-after-expression))))
 
-           (set! in-evaluation? #f)
            (update-running #f)
            (cleanup)
            (flush-output (get-value-port))
            (queue-system-callback/sync
             (get-user-thread)
             (λ () ; =Kernel=, =Handler=
-              (parameterize ([module-language-initial-run current-module-language-initial-run])
-                (after-many-evals)
-                (cleanup-interaction))
+              ;; it may be that the evaluation was killed between the call to
+              ;; `queue-system-callback/sync` enclosing this test and by the
+              ;; time we get here; if `in-evaluation?` is already #f, then
+              ;; everything has been cleaned up already.
+              (when in-evaluation?
+                (parameterize ([module-language-initial-run current-module-language-initial-run])
+                  (after-many-evals)
+                  (cleanup-interaction)))
               (insert-prompt))))))
 
       (define/private (send-to-subprocess msg)
