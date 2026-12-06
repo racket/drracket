@@ -1217,33 +1217,34 @@ TODO
               (cond
                 [complete-program?
                  (send-to-subprocess
-                  `("complete-program"
-                    ,pretty-print-width
-                    ,(drracket:module-language:module-language-settings-submodules-to-run settings)
-                    ,(cond
-                       [(equal? (drracket:language:simple-settings-annotations settings) 'lang-default)
-                        (call-read-language the-irl
-                                            'drracket:default-instrumentation
-                                            'debug)]
-                       [else (drracket:language:simple-settings-annotations settings)])
-                    ,(drracket:module-language:module-language-settings->prefab-module-settings settings #:irl the-irl)
-                    ,currently-open-files
-                    ,(drracket:language:simple-settings-show-sharing settings)
-                    ,(drracket:language:simple-settings-insert-newlines settings)
-                    ,defs-port-name
-                    ,ints-port-name
-                    ,path
-                    ,(get-output-bytes bp)))]
+                  (list
+                   "complete-program"
+                   pretty-print-width
+                   (drracket:module-language:module-language-settings-submodules-to-run settings)
+                   (cond
+                     [(equal? (drracket:language:simple-settings-annotations settings) 'lang-default)
+                      (call-read-language the-irl 'drracket:default-instrumentation 'debug)]
+                     [else (drracket:language:simple-settings-annotations settings)])
+                   (drracket:module-language:module-language-settings->prefab-module-settings settings
+                                                                                              #:irl
+                                                                                              the-irl)
+                   currently-open-files
+                   (drracket:language:simple-settings-show-sharing settings)
+                   (drracket:language:simple-settings-insert-newlines settings)
+                   defs-port-name
+                   ints-port-name
+                   path
+                   (get-output-bytes bp)))]
                 [else
                  (send-to-subprocess
-                  `("interaction"
-                    ,pretty-print-width
-                    ,defs-port-name
-                    ,ints-port-name
-                    ,port-line
-                    ,port-col
-                    ,port-pos
-                    ,(get-output-bytes bp)))])
+                  (list "interaction"
+                        pretty-print-width
+                        defs-port-name
+                        ints-port-name
+                        port-line
+                        port-col
+                        port-pos
+                        (get-output-bytes bp)))])
               (flush-output stdin)
               (match-define (cons hopeless-exn-raised? suffix) (channel-get finished-evaluation-chan))
               (when hopeless-exn-raised?
