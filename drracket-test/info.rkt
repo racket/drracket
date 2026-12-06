@@ -12,6 +12,7 @@
                      "compatibility-lib"
                      "gui-lib"
                      "htdp"
+                     "htdp-test"
                      "compiler-lib"
                      "cext-lib"
                      "string-constants-lib"

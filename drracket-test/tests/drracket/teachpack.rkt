@@ -5,7 +5,8 @@
          racket/path
          racket/gui/base
          framework
-         (prefix-in fw: framework))
+         (prefix-in fw: framework)
+         racket/runtime-path)
 
 (provide run-test)
 
@@ -13,6 +14,11 @@
 (define interactions-text 'not-yet-interactions-text)
 
 (define good-teachpack-name "teachpack-tmp~a")
+
+(define-runtime-module-path 2htdp-image-mpi (lib "image.rkt" "teachpack" "2htdp"))
+(define 2htdp/image.rkt (resolved-module-path-name 2htdp-image-mpi))
+(define-runtime-module-path htdp-image-mpi (lib "image.rkt" "teachpack" "htdp"))
+(define htdp/image.rkt (resolved-module-path-name htdp-image-mpi))
 
 (define (test-good-teachpack tp-exps dr-exp expected)
   (clear-definitions drs-frame)
@@ -227,8 +233,8 @@
       (test-teachpack dir file)))
   (set-language-level! '("Advanced Student"))
   (do-execute drs-frame)
-  (test-teachpacks (collection-file-path "image.rkt" "teachpack" "2htdp"))
-  (test-teachpacks (collection-file-path "image.rkt" "teachpack" "htdp")))
+  (test-teachpacks 2htdp/image.rkt)
+  (test-teachpacks htdp/image.rkt))
 
 (define (find/select-relevant-choice tp-dialog parent-dir tp-string)
   (define-values (lb index)

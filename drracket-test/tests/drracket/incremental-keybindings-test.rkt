@@ -8,7 +8,14 @@ to DrRacket and then tries out the keystrokes.
 
 (require "private/drracket-test-util.rkt"
          framework/test
-         racket/class)
+         racket/class
+         racket/runtime-path)
+
+(define-runtime-module-path incremental-keybindings-mpi
+  (lib "incremental-keybindings.rkt"
+       "scribblings"
+       "drracket"))
+(define incremental-keybindings.rkt (resolved-module-path-name incremental-keybindings-mpi))
 
 (fire-up-drracket-and-run-tests 
  (λ ()
@@ -25,9 +32,7 @@ to DrRacket and then tries out the keystrokes.
    (use-get/put-dialog 
     (λ ()
       (test:menu-select "Edit" "Keybindings" "Add User-defined Keybindings…"))
-    (collection-file-path "incremental-keybindings.rkt" 
-                          "scribblings"
-                          "drracket"))
+    incremental-keybindings.rkt)
    (insert-in-definitions drs-frame "#lang racket/base\n")
    (do-execute drs-frame)
    
