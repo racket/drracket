@@ -6,7 +6,8 @@
          racket/path
          racket/pretty
          framework
-         (submod drracket/private/module-language oc-status-structs))
+         (submod drracket/private/module-language oc-status-structs)
+         compiler/compilation-path)
 
 (define (wait-for-compilation-to-finish drr-frame #:expected-error-regexp [expected-error-regexp #f])
   (define clean
@@ -59,19 +60,19 @@
 
    ;; 3. check to make sure the files are compiled
 
-   (define compiled-dir (let ([l (use-compiled-file-paths)])
-                          (if (pair? l)
-                              (car l)
-                              "compiled")))
-
+   (define compilation-dir (get-compilation-dir (build-path tmp-dir "y.rkt")))
+   (define expected-zo-dir
+     (if (absolute-path? compilation-dir)
+         compilation-dir
+         (build-path tmp-dir compilation-dir)))
    (define compiled-dir-files
      (cond
-       [(directory-exists? (build-path tmp-dir compiled-dir))
-        (for/list ([file (in-directory (build-path tmp-dir compiled-dir))])
-          (find-relative-path tmp-dir file))]
+       [(directory-exists? expected-zo-dir)
+        (for/list ([file (in-directory expected-zo-dir)])
+          (find-relative-path expected-zo-dir file))]
        [else
         '()]))
-   (define expected-file (build-path compiled-dir "drracket/y_rkt.zo"))
+   (define expected-file (build-path "drracket/y_rkt.zo"))
    (unless (member expected-file compiled-dir-files)
      (eprintf "expected to find ~s in compiled dir but it contained ~s\n"
               expected-file compiled-dir-files))
