@@ -2149,7 +2149,7 @@ If the namespace does not, they are colored the unbound color.
                                    #:%age (if (and (number? %age) (not (<= -1 %age 1))) #f %age)
                                    #:bb (list (+ dx 0)
                                               (+ dy 0)
-                                              (+ dy max-width-for-arrow)
+                                              (+ dx max-width-for-arrow)
                                               (+ dy max-height-for-arrow)))
         (when (and (var-arrow? arrow) (not (var-arrow-actual? arrow)))
           (define old-font (send dc get-font))
