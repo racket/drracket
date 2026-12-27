@@ -5,7 +5,7 @@
          version/patchlevel
          version/check)
 
-(define download-url "http://download.racket-lang.org/")
+(define download-url "https://download.racket-lang.org/")
 
 ;; either 'yes, 'no, or something else, see `enabled?' below for a reason
 (preferences:set-default 'updates:enabled? 'unset symbol?)
