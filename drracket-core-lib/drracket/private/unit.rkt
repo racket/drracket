@@ -3165,10 +3165,8 @@
             (begin-container-sequence)
             (send definitions-text begin-edit-sequence #t #f)
             (send interactions-text begin-edit-sequence #t #f)
-            (for-each (λ (defs-canvas) (send defs-canvas set-editor definitions-text #f))
-                      definitions-canvases)
-            (for-each (λ (ints-canvas) (send ints-canvas set-editor interactions-text #f))
-                      interactions-canvases)
+            (send definitions-text invalidate-bitmap-cache 0.0 0.0 'display-end 'display-end)
+            (send interactions-text invalidate-bitmap-cache 0.0 0.0 'display-end 'display-end)
             
             (update-save-message)
             (update-save-button)
