@@ -23,7 +23,7 @@
     (define installer-run (on-installer-run))
     (parameterize ([on-terminal-run 
                     (λ ()
-                      (printf "\nInstallation complete.\n")
+                      (displayln "\nInstallation complete.")
                       (installer-run))])
       (in-terminal
        (λ (custodian frame) (do-install frame))
@@ -43,7 +43,7 @@
           ;; do these strings ever appear? (should move to string-constants, if so)
           (define d (get-directory "Select the destination for unpacking" frame))
           (unless d
-            (printf ">>> Cancelled <<<\n"))
+            (displayln ">>> Cancelled <<<"))
           (begin-busy-cursor)
           d)
         #:show-beginning-of-file? #t))
