@@ -191,7 +191,8 @@
              invalidate-bitmap-cache get-text
              is-stopped? is-frozen? is-lexer-valid?
              classify-position get-token-range
-             get/start-docs-im get-docs-im get-require-candidates get-path->pkg-cache)
+             get/start-docs-im get-docs-im get-require-candidates get-path->pkg-cache
+             invalidate-bitmap-cache-for-scrolling)
     
     (define locked? (preferences:get 'drracket:syncheck:contracts-locked?))
     (define mouse-in-blue-box? #f)
@@ -274,12 +275,12 @@
 
       #;
       (begin
-        (define drawn-region (currently-draw-bluebox-region))
+        (define drawn-region (currently-drawn-bluebox-region))
         (when drawn-region
-          (invalidate-bitmap-cache (list-ref drawn-region 0)
-                                   (list-ref drawn-region 1)
-                                   (list-ref drawn-region 2)
-                                   (list-ref drawn-region 3)))))
+          (invalidate-bitmap-cache (vector-ref drawn-region 0)
+                                   (vector-ref drawn-region 1)
+                                   (vector-ref drawn-region 2)
+                                   (vector-ref drawn-region 3)))))
 
     (define/private (currently-drawn-bluebox-region)
       (define-values (br bt _1 _2) (get-box-upper-right-and-lock-coordinates))
@@ -290,12 +291,12 @@
             (define-values (box-width box-height label-overlap?)
               (get-blue-box-size (get-dc) (get-style-list) the-strs))
             (define x (- br box-width shadow-size))
-            (list (max x 0) (max bt 0)
-                  (+ box-width shadow-size)
-                  (+ box-height shadow-size))]
+            (vector (max x 0) (max bt 0)
+                    (+ box-width shadow-size)
+                    (+ box-height shadow-size))]
            [the-strs
             (define size (+ corner-radius shadow-size))
-            (list (max 0 (- br size)) (max 0 bt) size size)]
+            (vector (max 0 (- br size)) (max 0 bt) size size)]
            [else #f])]
         [else #f]))
 
@@ -305,17 +306,10 @@
       (set! to-invalidate (currently-drawn-bluebox-region)))
     (define/override (after-scroll-to)
       (super after-scroll-to)
-      (define (maybe-invalidate)
-        (when to-invalidate
-          (invalidate-bitmap-cache
-           (list-ref to-invalidate 0)
-           (list-ref to-invalidate 1)
-           (list-ref to-invalidate 2)
-           (list-ref to-invalidate 3))
-          (set! to-invalidate #f)))
-      (maybe-invalidate)
-      (set! to-invalidate (currently-drawn-bluebox-region))
-      (maybe-invalidate))
+      (invalidate-bitmap-cache-for-scrolling
+       to-invalidate
+       (currently-drawn-bluebox-region))
+      (set! to-invalidate #f))
     
     (define pref-changed-callback (λ (x y) (invalidate-blue-box-region)))
     (preferences:add-callback

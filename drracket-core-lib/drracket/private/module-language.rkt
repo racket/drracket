@@ -2597,9 +2597,10 @@
       set-lang-wants-big-defs/ints-labels?))
   
   (define (mk-module-language-text-mixin id)
-    (mixin (editor<%>) (big-defs/ints-label<%>)
+    (mixin (text:basic<%>) (big-defs/ints-label<%>)
       (inherit get-admin invalidate-bitmap-cache get-dc
-               dc-location-to-editor-location)
+               dc-location-to-editor-location
+               invalidate-bitmap-cache-for-scrolling)
       (define inside? #f)
       (define recently-typed? #f)
       (define fade-amount 1)
@@ -2681,9 +2682,7 @@
       (define/override (on-paint before? dc left top right bottom dx dy draw-caret)
         (super on-paint before? dc left top right bottom dx dy draw-caret)
         (unless before?
-          (when (and inside?
-                     (not recently-typed?)
-                     lang-wants-big-defs/ints-labels?)
+          (when (draw-big-defs/ints-labels?)
             (define admin (get-admin))
             (when admin
               (define-values (tx ty tw th) (get-drawing-region admin dc))
@@ -2700,6 +2699,11 @@
                 (send dc set-text-foreground fore))
               (send dc set-font defs/ints-font)))))
 
+      (define/private (draw-big-defs/ints-labels?)
+        (and inside?
+             (not recently-typed?)
+             lang-wants-big-defs/ints-labels?))
+
       (define/private (get-drawing-region admin dc)
         (send admin get-view bx by bw bh)
         (define-values (tw th _1 _2) (send dc get-text-extent id defs/ints-font))
@@ -2710,25 +2714,22 @@
       (define to-invalidate #f)
       (define/override (on-scroll-to)
         (super on-scroll-to)
-        (define admin (get-admin))
-        (when admin
-          (define dc (get-dc))
-          (define-values (tx ty tw th) (get-drawing-region admin dc))
-          (set! to-invalidate (vector tx ty tw th))))
+        (when (draw-big-defs/ints-labels?)
+          (define admin (get-admin))
+          (when admin
+            (define dc (get-dc))
+            (define-values (tx ty tw th) (get-drawing-region admin dc))
+            (set! to-invalidate (vector tx ty tw th)))))
       (define/override (after-scroll-to)
         (super after-scroll-to)
-        (when to-invalidate
-          (invalidate-bitmap-cache
-           (vector-ref to-invalidate 0)
-           (vector-ref to-invalidate 1)
-           (vector-ref to-invalidate 2)
-           (vector-ref to-invalidate 3))
-          (set! to-invalidate #f))
-        (define admin (get-admin))
-        (when admin
-          (define dc (get-dc))
-          (define-values (tx ty tw th) (get-drawing-region admin dc))
-          (invalidate-bitmap-cache tx ty tw th)))
+        (when (draw-big-defs/ints-labels?)
+          (define admin (get-admin))
+          (when admin
+            (define dc (get-dc))
+            (define-values (tx ty tw th) (get-drawing-region admin dc))
+            (invalidate-bitmap-cache-for-scrolling to-invalidate
+                                                   (vector tx ty tw th)))
+          (set! to-invalidate #f)))
       
       (super-new)))
   
