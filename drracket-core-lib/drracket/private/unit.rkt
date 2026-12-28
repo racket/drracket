@@ -3165,8 +3165,10 @@
             (begin-container-sequence)
             (send definitions-text begin-edit-sequence #t #f)
             (send interactions-text begin-edit-sequence #t #f)
-            (send definitions-text invalidate-bitmap-cache 0.0 0.0 'display-end 'display-end)
-            (send interactions-text invalidate-bitmap-cache 0.0 0.0 'display-end 'display-end)
+            (for-each (λ (defs-canvas) (send defs-canvas set-editor definitions-text #f))
+                      definitions-canvases)
+            (for-each (λ (ints-canvas) (send ints-canvas set-editor interactions-text #f))
+                      interactions-canvases)
             
             (update-save-message)
             (update-save-button)
@@ -3192,10 +3194,8 @@
               (send resizable-panel set-percentages panel-percentages)
               (send resizable-panel set-orientation panel-orientation))
 
-            (for-each (λ (defs-canvas) (send defs-canvas refresh))
-                      definitions-canvases)
-            (for-each (λ (ints-canvas) (send ints-canvas refresh))
-                      interactions-canvases)
+            (send definitions-text invalidate-bitmap-cache 0.0 0.0 'display-end 'display-end)
+            (send interactions-text invalidate-bitmap-cache 0.0 0.0 'display-end 'display-end)
             (set-color-status! (send definitions-text is-lexer-valid?))
 
             (update-comment-out-menu-items)
