@@ -95,17 +95,44 @@
   update-the-strs
   disable-blue-boxes)
 
-(define docs-ec-clipping-region #f)
-(define docs-ec-last-cw #f)
-(define docs-ec-last-ch #f)
-(define docs-ec-last-hi #f)
-(define docs-ec-last-vi #f)
-
 (define (docs-editor-canvas-mixin %)
   (class %
     (inherit get-dc get-client-size get-editor
-             horizontal-inset vertical-inset)
+             horizontal-inset vertical-inset
+             is-shown? get-top-level-window
+             get-canvas-background)
+
+    (define/override (set-editor e [redraw? #t])
+      (define old-e (get-editor))
+      (super set-editor e redraw?)
+      (unless (object-or-false=? old-e e)
+        (repaint-margins)))
+
     (define/override (on-paint)
+      (draw-blue-box-parts)
+      (super on-paint))
+
+    (define/private (repaint-margins)
+      (when (and (is-shown?)
+                 (let ([tlw (get-top-level-window)])
+                   (and tlw (send tlw is-shown?))))
+        (define dc (get-dc))
+        (define-values (cw ch) (get-client-size))
+        (define old-region (send dc get-clipping-region))
+        (send dc set-clipping-region (get-margins-region))
+        (define bg (get-canvas-background))
+        (when bg
+          (define pen (send dc get-pen))
+          (define brush (send dc get-brush))
+          (send dc set-pen "black" 1 'transparent)
+          (send dc set-brush bg 'solid)
+          (send dc draw-rectangle 0 0 cw ch)
+          (send dc set-pen pen)
+          (send dc set-brush brush))
+        (draw-blue-box-parts)
+        (send dc set-clipping-region old-region)))
+
+    (define/private (draw-blue-box-parts)
       (when (preferences:get 'drracket:syncheck:show-blueboxes?)
         (define e (get-editor))
         (when e
@@ -114,8 +141,6 @@
           (define the-strs (send e get-current-strs))
           (cond
             [(and (send e get-show-docs?) the-strs)
-             (define hi (horizontal-inset))
-             (define vi (vertical-inset))
              (define font (send dc get-font))
              (define pen (send dc get-pen))
              (define brush (send dc get-brush))
@@ -130,36 +155,8 @@
                (send dc set-brush (make-blue-box-gradient-pen rect-x rect-y box-width box-height))
                (send dc draw-rectangle rect-x rect-y box-width box-height))
              (send dc set-smoothing 'aligned)
-             
-             ;; most of the time (unless the user is
-             ;; resizing the window) we don't really 
-             ;; need a new clipping region, so just
-             ;; make a cache of size 1, keyed by the
-             ;; client width, height, and vertical and 
-             ;; horizontal insets.
-             (unless (and (equal? cw docs-ec-last-cw)
-                          (equal? ch docs-ec-last-ch)
-                          (equal? hi docs-ec-last-hi)
-                          (equal? vi docs-ec-last-vi))
-               (set! docs-ec-last-cw cw)
-               (set! docs-ec-last-ch ch)
-               (set! docs-ec-last-hi hi)
-               (set! docs-ec-last-vi vi)
-               (define rgn1 (new region%))
-               (define rgn2 (new region%))
-               (define rgn3 (new region%))
-               (define rgn4 (new region%))
-               (send rgn1 set-rectangle 0 0 cw vi)
-               (send rgn2 set-rectangle (- cw hi) 0 hi ch)
-               (send rgn3 set-rectangle 0 (- ch vi) cw vi)
-               (send rgn4 set-rectangle 0 0 hi ch)
-               (send rgn1 union rgn2)
-               (send rgn1 union rgn3)
-               (send rgn1 union rgn4)
-               (set! docs-ec-clipping-region rgn1))
-             
              (define old-region (send dc get-clipping-region))
-             (send dc set-clipping-region docs-ec-clipping-region)
+             (send dc set-clipping-region (get-margins-region))
              (draw-blue-box-shadow dc (- cw box-width) 0 box-width box-height)
              
              (send dc set-clipping-region old-region)
@@ -168,8 +165,45 @@
              (send dc set-font font)
              (send dc set-smoothing smoothing)]
             [the-strs
-             (draw-closed dc cw 0)])))
-      (super on-paint))
+             (draw-closed dc cw 0)]))))
+
+    (define/private (get-margins-region)
+      ;; most of the time (unless the user is
+      ;; resizing the window) we don't really
+      ;; need a new clipping region, so just
+      ;; make a cache of size 1, keyed by the
+      ;; client width, height, and vertical and
+      ;; horizontal insets.
+      (define-values (cw ch) (get-client-size))
+      (define hi (horizontal-inset))
+      (define vi (vertical-inset))
+      (unless (and (equal? cw docs-ec-last-cw)
+                   (equal? ch docs-ec-last-ch)
+                   (equal? hi docs-ec-last-hi)
+                   (equal? vi docs-ec-last-vi))
+        (set! docs-ec-last-cw cw)
+        (set! docs-ec-last-ch ch)
+        (set! docs-ec-last-hi hi)
+        (set! docs-ec-last-vi vi)
+        (define rgn1 (new region%))
+        (define rgn2 (new region%))
+        (define rgn3 (new region%))
+        (define rgn4 (new region%))
+        (send rgn1 set-rectangle 0 0 cw vi)
+        (send rgn2 set-rectangle (- cw hi) 0 hi ch)
+        (send rgn3 set-rectangle 0 (- ch vi) cw vi)
+        (send rgn4 set-rectangle 0 0 hi ch)
+        (send rgn1 union rgn2)
+        (send rgn1 union rgn3)
+        (send rgn1 union rgn4)
+        (set! docs-ec-clipping-region rgn1))
+      docs-ec-clipping-region)
+    (define docs-ec-clipping-region #f)
+    (define docs-ec-last-cw #f)
+    (define docs-ec-last-ch #f)
+    (define docs-ec-last-hi #f)
+    (define docs-ec-last-vi #f)
+
     (super-new)))
 
 (define docs-text-info<%>
