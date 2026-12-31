@@ -2842,8 +2842,7 @@
           (send resizable-panel change-children
                 (λ (old)
                   (immediate-children resizable-panel new-children)))
-          
-          (preferences:set 'drracket:unit-window-size-percentage p)
+
           ;; restore preferred interactions/definitions sizes
           (when (and (= 1 (length definitions-canvases))
                      (= 1 (length interactions-canvases))
