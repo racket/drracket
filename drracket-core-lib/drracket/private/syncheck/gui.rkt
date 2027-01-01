@@ -1720,8 +1720,10 @@ If the namespace does not, they are colored the unbound color.
                     [(find-mouse-canvas ed) => values]
                     [else
                      (define admin (send ed get-admin))
-                     (if (is-a? admin editor-snip-editor-admin<%>)
-                         (loop (send (send admin get-snip) get-editor))
+                     (define snip-admin (and (is-a? admin editor-snip-editor-admin<%>)
+                                             (send (send admin get-snip) get-admin)))
+                     (if snip-admin
+                         (loop (send snip-admin get-editor))
                          #f)])))
               (cond
                 [(and window (position-integer? x-off-round) (position-integer? y-off-round))
